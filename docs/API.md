@@ -2,7 +2,6 @@
 
 Base URL: the `url` host given by the service owner (HTTPS). All bodies are JSON.
 Auth: header `x-api-key: <secret>` on every `/v1/*` call. Server-to-server only. Never ship the key in the app.
-Admin endpoints use `x-admin-key` instead.
 
 ## POST /v1/watch-requests
 A parent asks to watch a trip. Your server calls this after checking the parent may watch.
@@ -31,9 +30,6 @@ Open requests from the last 2 minutes (for the driver app to poll through your s
 Driver token (can publish video).
 Body: `trip_id` (yes), `driver_id` (yes), `name` (no). 200: `{ token, room, role: "driver", url }`. Valid 1 hour.
 
-## Admin (x-admin-key)
-- `GET /v1/admin/rooms`: live rooms from the media server.
-- `GET /v1/admin/audit`: last 500 events (token issued, watch request with driver/viewer/student).
 
 ## Security notes
 - A room can only be joined with a token signed by this API. Tokens are short-lived and bound to one room.
