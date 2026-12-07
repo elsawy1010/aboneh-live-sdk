@@ -29,6 +29,8 @@ class AbonehViewerSession(context: Context) {
     private var view: AbonehVideoView? = null
     private var attached: VideoTrack? = null
 
+    private val clock = SessionClock(scope) { onSessionExpired() }
+
     private val _state = MutableStateFlow(LiveState.IDLE)
     private val _hasVideo = MutableStateFlow(false)
     private val _viewers = MutableStateFlow(0)
@@ -39,10 +41,22 @@ class AbonehViewerSession(context: Context) {
     /** Number of people in the room, including you. */
     val participants: StateFlow<Int> = _viewers
 
-    /** Joins the room. Safe to call before the driver starts: video appears when the driver goes live. */
-    suspend fun join(serverUrl: String, viewerToken: String) {
+    /**
+     * Server deadline and countdown. Read [AbonehSessionTimer.isSessionValid] to know whether the
+     * session is still running, and [AbonehSessionTimer.remainingSeconds] for the countdown.
+     */
+    val timer: StateFlow<AbonehSessionTimer> = clock.timer
+
+    /**
+     * Joins the room. Safe to call before the driver starts: video appears when the driver goes live.
+     *
+     * Pass [session] (built from the JSON your backend got back from Aboneh) to get the countdown and
+     * the "session over" signal. Without it the SDK behaves exactly like 0.2.0.
+     */
+    suspend fun join(serverUrl: String, viewerToken: String, session: AbonehSessionInfo? = null) {
         leave()
         _state.value = LiveState.CONNECTING
+        session?.let { applySession(it) }
         try {
             val r = LiveKit.create(appContext, RoomOptions(adaptiveStream = true, dynacast = true))
             room = r
@@ -91,7 +105,43 @@ class AbonehViewerSession(context: Context) {
 
     fun leave() {
         teardown()
+        clock.clear()
         _state.value = LiveState.IDLE
+        _viewers.value = 0
+    }
+
+    /**
+     * Hands the SDK a fresh server answer. Call it after your backend re-checks the session
+     * (for example when the app comes back to the foreground), so the countdown matches the server.
+     */
+    fun applySession(info: AbonehSessionInfo) {
+        clock.apply(info)
+        if (info.state == SessionState.ENDED && _state.value != LiveState.IDLE) {
+            onSessionExpired()
+        }
+    }
+
+    /**
+     * This parent is done: ends their own session, and nobody else's.
+     *
+     * [notifyServer] must tell the Aboneh side to close this viewer session (your backend calls
+     * Aboneh's `endSession` with the trip id and this viewer id), so the driver stops counting them
+     * and the room can be released. The local stream stops either way.
+     */
+    suspend fun endSession(notifyServer: suspend () -> Unit) {
+        try {
+            notifyServer()
+        } finally {
+            teardown()
+            clock.clear()
+            _viewers.value = 0
+            _state.value = LiveState.ENDED
+        }
+    }
+
+    private fun onSessionExpired() {
+        teardown()
+        _state.value = LiveState.ENDED
         _viewers.value = 0
     }
 

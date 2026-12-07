@@ -22,8 +22,15 @@ export const abonehLiveKey = defineSecret('ABONEH_LIVE_KEY');
 /** The Aboneh Live service address. Override with the ABONEH_LIVE_URL env var if it ever moves. */
 const SERVICE_URL = (process.env.ABONEH_LIVE_URL ?? 'https://187.124.115.49:9966').replace(/\/+$/, '');
 
-/** Only these four functions can be reached through the wrapper. */
-const FUNCTIONS = ['createWatchRequest', 'listWatchRequests', 'createDriverToken', 'getServiceInfo'] as const;
+/** Only these functions can be reached through the wrapper. */
+const FUNCTIONS = [
+  'createWatchRequest',
+  'listWatchRequests',
+  'createDriverToken',
+  'sessionInfo',
+  'endSession',
+  'getServiceInfo',
+] as const;
 type CallableName = (typeof FUNCTIONS)[number];
 
 export interface AbonehLiveRequest {
@@ -125,6 +132,8 @@ export const abonehLive = onCall(
  * Examples:
  *   - createWatchRequest: the caller is a parent of a student in that trip (data.viewerId).
  *   - createDriverToken:  the caller is the driver of that trip (data.driverId).
+ *   - endSession:         only the driver of that trip may end it early (or an admin).
+ *   - sessionInfo:        the caller is in that trip (driver or a parent of it).
  */
 async function authorize(
   name: CallableName,

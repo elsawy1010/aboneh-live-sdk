@@ -7,12 +7,76 @@
  * Keep this file on YOUR server. The api key never goes into the mobile app.
  */
 
-export interface WatchRequest {
+/**
+ * A parent's own session. It starts the moment its token is issued (loading counts) and ends at its
+ * deadline, when the parent ends it, or when the driver session it watches closes.
+ */
+export interface ViewerSessionView {
+  kind: 'viewer';
+  sessionId: string;
+  /** Room to join: trip-<tripId>-d<driverSessionId>. */
+  room: string;
+  tripId: string;
+  viewerId: string;
+  driverSessionId: string;
+  /** Is the room up yet: pending | live | ended | none. */
+  driverState: 'pending' | 'live' | 'ended' | 'none';
+  /** The length this parent asked for, in minutes (0.5 = 30 seconds). */
+  maxMinutes: number;
+  /** live from issuance, ended afterwards. */
+  state: 'live' | 'ended';
+  /** When the token was issued. */
+  startedAt: string;
+  startedAtMillis: number;
+  /** The deadline: exact from the start. */
+  expiresAt: string;
+  expiresAtMillis: number;
+  remainingSeconds: number;
+  endedAt: string | null;
+  /** expired | ended-by-request | driver-session-closed */
+  endedReason: string | null;
+  participants: number;
+  viewersInRoom: number;
+}
+
+/**
+ * The trip's driver session: the room the camera publishes into. No time cap; it stays up while
+ * parents are watching and closes about 90 seconds after the last of them goes away.
+ */
+export interface DriverSessionView {
+  kind: 'driver';
+  sessionId: string;
+  room: string;
+  tripId: string;
+  /** pending until someone is in the room, live after that, ended once the room is gone. */
+  state: 'pending' | 'live' | 'ended' | 'none';
+  createdAt: string;
+  participants: number;
+  viewersInRoom: number;
+  /** Parents holding a live viewer session. */
+  viewerSessions: number;
+  idleCloseSeconds: number;
+  idleSince: string | null;
+  endedAt: string | null;
+  /** idle | ended-by-request */
+  endedReason: string | null;
+}
+
+export interface EndSessionResult {
+  ended: boolean;
+  kind: 'viewer' | 'driver';
+  room: string | null;
+  sessionId: string | null;
+  viewerId?: string;
+  reason: string;
+  endedAt: string | null;
+  roomDeleted?: boolean;
+}
+
+export interface WatchRequest extends ViewerSessionView {
   /** Audit id of this request. */
   requestId: string;
-  /** Room name, e.g. "trip-55". One room per trip. */
-  room: string;
-  /** View-only token for the parent's app. 10 minutes. */
+  /** View-only token for the parent's app. Never outlives the session. */
   viewerToken: string;
   expiresIn: number;
   /** Media server URL to hand to the SDK together with the token. */
@@ -29,10 +93,9 @@ export interface WatchRequestRecord {
   at: string;
 }
 
-export interface DriverToken {
-  /** Publish token for the driver's app. 1 hour. */
+export interface DriverToken extends DriverSessionView {
+  /** Publish token for the driver's app. 1 hour, but the session deadline closes the room earlier. */
   token: string;
-  room: string;
   role: 'driver';
   url: string;
   expiresIn: number;
@@ -49,7 +112,7 @@ export interface ServiceInfo {
 /** Every callable, with the shape of its data and of its result. */
 export interface Callables {
   createWatchRequest: {
-    data: { tripId: string; driverId: string; viewerId: string; studentId?: string };
+    data: { tripId: string; driverId: string; viewerId: string; studentId?: string; maxMinutes?: number };
     result: WatchRequest;
   };
   listWatchRequests: {
@@ -59,6 +122,19 @@ export interface Callables {
   createDriverToken: {
     data: { tripId: string; driverId: string; name?: string };
     result: DriverToken;
+  };
+  /**
+   * Close a session now. With viewerId: only that parent's session. Without it: the driver
+   * session, which deletes the room and disconnects every parent.
+   */
+  endSession: {
+    data: { tripId: string; viewerId?: string; reason?: string };
+    result: EndSessionResult;
+  };
+  /** Current state without creating anything. With viewerId: that parent; without: the driver session. */
+  sessionInfo: {
+    data: { tripId: string; viewerId?: string };
+    result: ViewerSessionView | DriverSessionView;
   };
   getServiceInfo: {
     data: Record<string, never>;

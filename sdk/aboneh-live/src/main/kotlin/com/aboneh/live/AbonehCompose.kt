@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -136,3 +137,55 @@ fun AbonehDriverSession.viewersAsState(): State<Int> = viewers.collectAsState()
 /** Which camera is publishing: front (true) or back (false). */
 @Composable
 fun AbonehDriverSession.frontCameraAsState(): State<Boolean> = isFrontCamera.collectAsState()
+
+// ---- Session timer (0.3.0). Same values on both sides: the driver and the parent see one deadline. ----
+
+/** State, deadline, countdown and the expired flag in one object. */
+@Composable
+fun AbonehViewerSession.timerAsState(): State<AbonehSessionTimer> = timer.collectAsState()
+
+/** True while the session is live and its deadline has not passed. */
+@Composable
+fun AbonehViewerSession.isSessionValidAsState(): State<Boolean> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.isSessionValid } }
+}
+
+/** True once the server deadline passed: the room is being closed and the stream is over. */
+@Composable
+fun AbonehViewerSession.isExpiredAsState(): State<Boolean> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.isExpired } }
+}
+
+/** Seconds left, already ticking. Draw it as mm:ss. */
+@Composable
+fun AbonehViewerSession.remainingSecondsAsState(): State<Long> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.remainingSeconds } }
+}
+
+/** State, deadline, countdown and the expired flag in one object. */
+@Composable
+fun AbonehDriverSession.timerAsState(): State<AbonehSessionTimer> = timer.collectAsState()
+
+/** True while the session is live and its deadline has not passed. */
+@Composable
+fun AbonehDriverSession.isSessionValidAsState(): State<Boolean> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.isSessionValid } }
+}
+
+/** True once the server deadline passed: the room is being closed and the broadcast is over. */
+@Composable
+fun AbonehDriverSession.isExpiredAsState(): State<Boolean> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.isExpired } }
+}
+
+/** Seconds left, already ticking. Draw it as mm:ss. */
+@Composable
+fun AbonehDriverSession.remainingSecondsAsState(): State<Long> {
+    val base = timer.collectAsState()
+    return remember { derivedStateOf { base.value.remainingSeconds } }
+}

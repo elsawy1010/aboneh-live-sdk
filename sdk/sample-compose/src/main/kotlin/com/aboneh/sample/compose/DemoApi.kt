@@ -12,19 +12,41 @@ import java.net.URL
  * with the demo access code, so it runs without a backend.
  */
 object DemoApi {
-    suspend fun token(serverUrl: String, demoCode: String, tripId: String, role: String): Pair<String, String> =
+    /** Returns the whole answer: token, url and the session fields the SDK reads. */
+    suspend fun token(
+        serverUrl: String,
+        demoCode: String,
+        tripId: String,
+        role: String,
+        maxMinutes: String? = null,
+    ): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().put("trip_id", tripId).put("role", role).put("name", role)
+        maxMinutes?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("max_minutes", it.toDouble()) }
+        val json = post(serverUrl, "/demo/token", demoCode, body)
+        if (!json.has("token")) error(json.optString("error", "token request failed"))
+        json
+    }
+
+    /**
+     * Ends a session (this is what your backend does).
+     * With [viewerId]: only that parent's session. Without it: the driver session, for everyone.
+     */
+    suspend fun end(serverUrl: String, demoCode: String, tripId: String, viewerId: String? = null) =
         withContext(Dispatchers.IO) {
-            val connection = URL(serverUrl.trimEnd('/') + "/demo/token").openConnection() as HttpURLConnection
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.setRequestProperty("content-type", "application/json")
-            connection.setRequestProperty("x-demo-code", demoCode.trim())
-            val body = JSONObject().put("trip_id", tripId).put("role", role).put("name", role).toString()
-            connection.outputStream.use { it.write(body.toByteArray()) }
-            val text = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
-                .bufferedReader().readText()
-            val json = JSONObject(text)
-            if (!json.has("token")) error(json.optString("error", "token request failed"))
-            json.getString("url") to json.getString("token")
+            val body = JSONObject().put("trip_id", tripId)
+            viewerId?.let { body.put("viewer_id", it) }
+            post(serverUrl, "/demo/end", demoCode, body)
         }
+
+    private fun post(serverUrl: String, path: String, demoCode: String, body: JSONObject): JSONObject {
+        val connection = URL(serverUrl.trimEnd('/') + path).openConnection() as HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.doOutput = true
+        connection.setRequestProperty("content-type", "application/json")
+        connection.setRequestProperty("x-demo-code", demoCode.trim())
+        connection.outputStream.use { it.write(body.toString().toByteArray()) }
+        val text = (if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream)
+            .bufferedReader().readText()
+        return JSONObject(text)
+    }
 }

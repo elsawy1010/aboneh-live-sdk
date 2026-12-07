@@ -35,6 +35,8 @@ class AbonehDriverSession(context: Context) {
     private var eventsJob: Job? = null
     private var pendingPreview: AbonehVideoView? = null
 
+    private val clock = SessionClock(scope) { onSessionExpired() }
+
     private val _state = MutableStateFlow(LiveState.IDLE)
     private val _viewers = MutableStateFlow(0)
     private val _frontCamera = MutableStateFlow(true)
@@ -44,8 +46,24 @@ class AbonehDriverSession(context: Context) {
     val viewers: StateFlow<Int> = _viewers
     val isFrontCamera: StateFlow<Boolean> = _frontCamera
 
-    /** Starts broadcasting. Needs the CAMERA runtime permission to be granted by the host app first. */
-    suspend fun start(serverUrl: String, token: String, frontCamera: Boolean = true) {
+    /**
+     * Server deadline and countdown. [AbonehSessionTimer.isSessionValid] tells the app whether the
+     * session is still running, [AbonehSessionTimer.remainingSeconds] feeds the on-screen timer.
+     */
+    val timer: StateFlow<AbonehSessionTimer> = clock.timer
+
+    /**
+     * Starts broadcasting. Needs the CAMERA runtime permission to be granted by the host app first.
+     *
+     * Pass [session] (built from the JSON your backend got back from Aboneh) to get the countdown.
+     * Without it the SDK behaves exactly like 0.2.0.
+     */
+    suspend fun start(
+        serverUrl: String,
+        token: String,
+        frontCamera: Boolean = true,
+        session: AbonehSessionInfo? = null,
+    ) {
         if (ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             _state.value = LiveState.ERROR
             throw AbonehLiveException("CAMERA permission is not granted")
@@ -53,6 +71,7 @@ class AbonehDriverSession(context: Context) {
         stop()
         _state.value = LiveState.CONNECTING
         _frontCamera.value = frontCamera
+        session?.let { applySession(it) }
         try {
             val options = RoomOptions(
                 adaptiveStream = true,
@@ -115,7 +134,43 @@ class AbonehDriverSession(context: Context) {
 
     fun stop() {
         stopInternal()
+        clock.clear()
         _state.value = LiveState.IDLE
+        _viewers.value = 0
+    }
+
+    /**
+     * The driver finished the trip before the time ran out.
+     *
+     * [notifyServer] must end the session on the Aboneh side (your backend calls Aboneh's `endSession`
+     * with the trip id). The room is then deleted for everyone, so no parent can keep watching and no
+     * old token can reopen it. The local broadcast stops either way.
+     */
+    suspend fun endSessionForEveryone(notifyServer: suspend () -> Unit) {
+        try {
+            notifyServer()
+        } finally {
+            stopInternal()
+            _viewers.value = 0
+            _state.value = LiveState.ENDED
+            clock.clear()
+        }
+    }
+
+    /**
+     * Hands the SDK a fresh server answer. Call it after your backend re-checks the session
+     * (for example when the driver comes back to the screen), so the countdown matches the server.
+     */
+    fun applySession(info: AbonehSessionInfo) {
+        clock.apply(info)
+        if (info.state == SessionState.ENDED && _state.value != LiveState.IDLE) {
+            onSessionExpired()
+        }
+    }
+
+    private fun onSessionExpired() {
+        stopInternal()
+        _state.value = LiveState.ENDED
         _viewers.value = 0
     }
 

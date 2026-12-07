@@ -2,7 +2,7 @@
   "name": "aboneh-live-callable-example",
   "private": true,
   "type": "module",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Typed TypeScript client for the Aboneh Live callable API",
   "scripts": {
     "build": "tsc -p tsconfig.json",

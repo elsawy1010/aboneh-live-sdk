@@ -28,7 +28,7 @@ export const abonehLive = onCall(
 ## What the wrapper does
 
 - Accepts `{ name, data }` from the app, where `name` is one of `createWatchRequest`,
-  `listWatchRequests`, `createDriverToken`, `getServiceInfo`.
+  `listWatchRequests`, `createDriverToken`, `sessionInfo`, `endSession`, `getServiceInfo`.
 - Calls `POST {service}/call` with the api key from Secret Manager and returns the service's
   `result` unchanged.
 - Turns the service's error status into the matching `HttpsError`, so the app gets a normal
@@ -85,6 +85,63 @@ const { data } = await abonehLive({ name: 'createWatchRequest', data: { tripId, 
 Note the nesting: the callable takes one object with `name` and `data`, and the callable's own
 answer arrives in `result.data`.
 
+## Session control from the app
+
+There are two sessions behind this wrapper: **one per parent** (its clock starts the moment the token
+is issued and runs for the minutes you send) and **one per trip for the driver** (no clock; it lives
+while parents are watching and closes about 90 seconds after the last one goes away).
+
+The parent's length is one field on the watch request:
+
+```kotlin
+functions.getHttpsCallable("abonehLive").call(
+    mapOf("name" to "createWatchRequest",
+          "data" to mapOf("tripId" to tripId, "driverId" to driverId,
+                          "viewerId" to parentId, "maxMinutes" to 20))
+)
+// the answer carries kind, sessionId, viewerId, expiresAt, expiresAtMillis, remainingSeconds, ...
+// hand it straight to the SDK: AbonehSessionInfo.fromJson(answerJson)
+```
+
+A parent leaves (their session ends, everyone else keeps watching):
+
+```kotlin
+functions.getHttpsCallable("abonehLive").call(
+    mapOf("name" to "endSession",
+          "data" to mapOf("tripId" to tripId, "viewerId" to parentId, "reason" to "parent-left"))
+)
+// -> { ended: true, kind: "viewer", sessionId, room, viewerId, reason, endedAt }
+```
+
+The driver finishes the trip (no `viewerId`: the room is deleted and every parent is disconnected):
+
+```kotlin
+functions.getHttpsCallable("abonehLive").call(
+    mapOf("name" to "endSession",
+          "data" to mapOf("tripId" to tripId, "reason" to "driver-finished"))
+)
+// -> { ended: true, kind: "driver", sessionId, room, reason, endedAt, roomDeleted: true }
+```
+
+When an app comes back to the foreground, ask before starting or joining anything new:
+
+```kotlin
+// driver: is the room still up?
+functions.getHttpsCallable("abonehLive").call(
+    mapOf("name" to "sessionInfo", "data" to mapOf("tripId" to tripId))
+)
+// -> { kind: "driver", state: "live" | "pending" | "ended" | "none", viewerSessions, viewersInRoom, ... }
+
+// parent: does my own session still have time?
+functions.getHttpsCallable("abonehLive").call(
+    mapOf("name" to "sessionInfo", "data" to mapOf("tripId" to tripId, "viewerId" to parentId))
+)
+// -> { kind: "viewer", state: "live" | "ended", remainingSeconds, driverState, ... }
+```
+
+Put both `endSession` shapes behind your own rules in `authorize()`: a parent may end only their own
+session, and only that trip's driver (or an admin) may end the driver session.
+
 ## Errors
 
 | service status | HttpsError code |
@@ -104,5 +161,7 @@ answer arrives in `result.data`.
 - Put your own rules in `authorize()`: a parent may only request a trip their student is in, and a
   driver token may only be issued to that trip's driver. Without those checks any signed-in user
   could open a camera room.
-- Only the four functions above are reachable through the wrapper; the function refuses any other
+- Only the six functions above are reachable through the wrapper; the function refuses any other
   name.
+- `endSession` closes a live broadcast for every viewer: allow it only for that trip's driver or an
+  admin in `authorize()`.
