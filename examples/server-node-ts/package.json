@@ -6,11 +6,13 @@
   "description": "Typed TypeScript client for the Aboneh Live callable API",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "node --experimental-strip-types src/check.ts"
+    "check": "npm run build && node dist/check.js"
   },
   "devDependencies": {
     "typescript": "^5.6.0",
     "@types/node": "^22.0.0"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }
