@@ -43,3 +43,4 @@ export const endViewerSession = (trip, viewerId, reason = 'parent-left') =>
 // 5) The driver finished the trip: the room is deleted and every parent is disconnected.
 export const endDriverSession = (trip, reason = 'driver-finished') =>
   call('/v1/sessions/end', { trip_id: trip, reason });
+//   -> { ended, kind: 'driver', room, session_id, reason, ended_at }
