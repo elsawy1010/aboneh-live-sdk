@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 48, 32, 32); setBackgroundColor(Color.parseColor("#F4F7FB")) }
         fun field(hint: String, value: String) = EditText(this).apply { setHint(hint); setText(value); setSingleLine() }.also { root.addView(it) }
-        server = field("Server URL", "https://live.example.com")
+        server = field("Server URL", "https://187.124.115.49:9966")
         code = field("Demo access code", "")
         trip = field("Trip id (demo-...)", "demo-1")
         fun button(label: String, onClick: () -> Unit) = Button(this).apply { text = label; setOnClickListener { onClick() } }.also { root.addView(it) }

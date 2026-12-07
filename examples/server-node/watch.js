@@ -1,4 +1,5 @@
 // Your backend (Node 18+). The secret key stays here, never in the mobile app.
+// Two ways to call the service: callable functions (see ../server-node-ts) or plain REST (here).
 const LIVE = process.env.ABONEH_LIVE_URL;      // e.g. https://host:port
 const KEY = process.env.ABONEH_LIVE_KEY;       // secret, from the service owner
 

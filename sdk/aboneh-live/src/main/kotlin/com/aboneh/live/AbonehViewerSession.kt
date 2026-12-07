@@ -83,6 +83,12 @@ class AbonehViewerSession(context: Context) {
         }
     }
 
+    /** Stops drawing into the attached view. Compose screens call it when they leave composition. */
+    fun detach() {
+        hide()
+        view = null
+    }
+
     fun leave() {
         teardown()
         _state.value = LiveState.IDLE

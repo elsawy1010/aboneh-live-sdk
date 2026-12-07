@@ -98,6 +98,14 @@ class AbonehDriverSession(context: Context) {
             ?.addRenderer(view.renderer)
     }
 
+    /** Stops drawing into the preview view. Compose screens call it when they leave composition. */
+    fun detachPreview() {
+        val v = pendingPreview ?: return
+        (room?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack)
+            ?.removeRenderer(v.renderer)
+        pendingPreview = null
+    }
+
     /** Switches between the front and back camera without stopping the broadcast. */
     fun switchCamera() {
         val track = room?.localParticipant?.getTrackPublication(Track.Source.CAMERA)?.track as? LocalVideoTrack ?: return

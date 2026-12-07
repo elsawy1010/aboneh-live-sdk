@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral(); maven("https://jitpack.io") }
 }
 rootProject.name = "aboneh-live-sdk"
-include(":aboneh-live", ":sample")
+include(":aboneh-live", ":sample", ":sample-compose")

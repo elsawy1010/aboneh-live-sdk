@@ -1,0 +1,16 @@
+{
+  "name": "aboneh-live-callable-example",
+  "private": true,
+  "type": "module",
+  "version": "0.2.0",
+  "description": "Typed TypeScript client for the Aboneh Live callable API",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "node --experimental-strip-types src/check.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "@types/node": "^22.0.0"
+  },
+  "engines": { "node": ">=18" }
+}
