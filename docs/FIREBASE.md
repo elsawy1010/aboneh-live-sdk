@@ -47,8 +47,12 @@ npm --prefix functions install
 firebase deploy --only functions:abonehLive
 ```
 
-Optional: set `ABONEH_LIVE_URL` if the service address ever changes. The default is
-`https://187.124.115.49:9966`.
+Set `ABONEH_LIVE_URL` to the service address you were given. It is never committed to the
+repository: put it in `functions/.env`, which Firebase loads at deploy time.
+
+```bash
+echo 'ABONEH_LIVE_URL=https://your-service-host' > functions/.env
+```
 
 `package.json` for the functions folder:
 

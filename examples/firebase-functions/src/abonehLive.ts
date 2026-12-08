@@ -19,8 +19,8 @@ import { defineSecret } from 'firebase-functions/params';
 /** Secret Manager entry holding the api key. Set it with `firebase functions:secrets:set ABONEH_LIVE_KEY`. */
 export const abonehLiveKey = defineSecret('ABONEH_LIVE_KEY');
 
-/** The Aboneh Live service address. Override with the ABONEH_LIVE_URL env var if it ever moves. */
-const SERVICE_URL = (process.env.ABONEH_LIVE_URL ?? 'https://187.124.115.49:9966').replace(/\/+$/, '');
+/** The Aboneh Live service address. Never committed: set ABONEH_LIVE_URL in the Functions environment. */
+const SERVICE_URL = (process.env.ABONEH_LIVE_URL ?? '').replace(/\/+$/, '');
 
 /** Only these functions can be reached through the wrapper. */
 const FUNCTIONS = [
@@ -60,6 +60,9 @@ export async function callAbonehLive<T = unknown>(
   name: CallableName,
   data: Record<string, unknown> = {},
 ): Promise<T> {
+  if (!SERVICE_URL) {
+    throw new HttpsError('failed-precondition', 'ABONEH_LIVE_URL is not set on the server');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
 
