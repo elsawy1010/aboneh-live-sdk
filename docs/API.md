@@ -7,7 +7,7 @@ time is up. You call it from **your server**, never from the mobile app.
 - **Service URL:** given to you by the service owner, e.g. `https://live.example.com`
 - **Auth:** header `x-api-key: <secret>` (or `Authorization: Bearer <secret>`) on every call
 - **Transport:** HTTPS, JSON in, JSON out
-- **Version:** v1 (service 0.3.0)
+- **Version:** v1 (service 0.3.0; that is the backend service version, not the Android SDK, which is at 0.3.1)
 
 ---
 
