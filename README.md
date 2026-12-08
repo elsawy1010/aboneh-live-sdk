@@ -6,13 +6,35 @@ Jetpack Compose.
 | Folder | What |
 |---|---|
 | `sdk/` | Android SDK `aboneh-live` (Compose surface plus the same sessions for View screens) and two samples: `sample-compose` (Compose only) and `sample` (Views). Build with Gradle 8.7, JDK 17, Android SDK 34: `:aboneh-live:assembleRelease`. |
-| `dist/` | Prebuilt `aboneh-live-0.3.0.aar` (and the unchanged `aboneh-live-0.2.0.aar`). |
+| `dist/` | Prebuilt `aboneh-live-0.3.1.aar` (and the unchanged `aboneh-live-0.3.0.aar` and `aboneh-live-0.2.0.aar`). |
 | `docs/` | `INTEGRATION.md` / `INTEGRATION.pdf`, `API.md` / `API.pdf` and `FIREBASE.md` / `FIREBASE.pdf` in English. |
 | `examples/` | `server-node-ts/` typed client for the callable API, `firebase-functions/` (Firebase Functions v2 callable wrapper), `server-node/`, `server-php/` and `android/` (Compose and View screens). |
 
 Your server calls the live service with a secret api key and hands short-lived tokens to the app.
 The key never goes inside the app. Service address and key are provided by the service owner; the
 samples use the placeholder `https://live.example.com`.
+
+## What changed in 0.3.1
+
+A second broadcast on the same screen no longer dies with "Could not start the broadcast:
+Already initialized", and a parent's screen recovers on its own after a screen lock or an expired
+token.
+
+- **The video engine is released and re-created per session.** `AbonehVideoView` frees the WebRTC
+  renderer when a session stops or disconnects, and re-attaches its `TextureView` before the next
+  start. `start()` / `join()` can therefore run again on the same screen; nothing changes on your
+  side.
+- **`start()` / `join()` clean up the old session first.** If the previous broadcast ended or the
+  token expired, the call tears the stale session down and starts a new one instead of throwing.
+- **The driver's `endSessionForEveryone { }` now disconnects the driver too** (previously it only
+  told the server), and the server disconnects the parents before it deletes the room. It returns
+  `true` when your server confirmed the call.
+- **`lastError`** (`StateFlow<String?>`) on both sessions, and **`tryStart(...)` / `tryJoin(...)`**
+  that return `false` instead of throwing, with the reason in `lastError`.
+- When the room drops, the viewer clears the last frame and the state reports it instead of leaving
+  a frozen picture.
+
+`0.3.0` and `0.2.0` stay published and unchanged.
 
 ## What changed in 0.3.0
 

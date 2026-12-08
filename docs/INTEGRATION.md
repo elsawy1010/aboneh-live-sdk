@@ -54,23 +54,41 @@ in the app**.
 
 ## Add the SDK to the app
 
-Copy `aboneh-live-0.3.0.aar` into `app/libs/` and add to `app/build.gradle.kts`:
+Copy `aboneh-live-0.3.1.aar` into `app/libs/` and add to `app/build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation(files("libs/aboneh-live-0.3.0.aar"))
+    implementation(files("libs/aboneh-live-0.3.1.aar"))
     implementation("io.livekit:livekit-android:2.31.0")     // the video engine the SDK wraps
     implementation("androidx.core:core-ktx:1.13.1")
     // Compose: you already have it in a Compose app; the SDK compiles against your version.
 }
 ```
 
-The SDK also publishes to Maven (`com.aboneh:live:0.3.0`) if you host an internal repository.
+The SDK also publishes to Maven (`com.aboneh:live:0.3.1`) if you host an internal repository.
 Requirements: `minSdk 24`, the `CAMERA` permission declared in the manifest, and an HTTPS service
 URL (the camera and the socket both need a secure connection).
 
 `0.2.0` is still published and unchanged: the same code compiles against it. Everything below that
-is marked *(0.3.0)* is new.
+is marked *(0.3.0)* or *(0.3.1)* is new.
+
+## What changed in 0.3.1
+
+Use `aboneh-live-0.3.1.aar` from `dist/`. Everything you wrote against `0.3.0` still compiles; `0.3.1`
+only adds to it. What changed is how the session survives a second start:
+
+- `start()` on the driver side and `join()` on the parent side can run again on the same screen.
+  The SDK frees the video engine when the session stops or drops and re-creates it on the next
+  start, so "Already initialized" no longer happens.
+- If the previous broadcast ended or the token expired, `start()` / `join()` tear the stale
+  session down first and start a new one instead of throwing.
+- The driver's `endSessionForEveryone { }` now disconnects the driver's own session as well, and
+  the server disconnects the parents before it deletes the room. It returns `true` when your
+  server confirmed.
+- `lastError` (`StateFlow<String?>`) on both sessions, and `tryStart(...)` / `tryJoin(...)` that
+  return `false` instead of throwing. Show `lastError` to the driver instead of a silent screen.
+- A parent who comes back from a screen lock or a renewed token calls `join()` again with the new
+  token; no need to restart the app.
 
 ## Parent screen (Compose)
 
